@@ -48,6 +48,10 @@
                     <i data-lucide="help-circle" class="text-stone-600 w-5 h-5"></i>
                     <span class="text-[8px] font-bold text-stone-500 mt-0.5">使い方</span>
                 </button>
+                <button onclick="openColorSettings()" class="flex flex-col items-center p-1 hover:bg-stone-100 rounded-xl transition-colors" title="カラー設定">
+                    <i data-lucide="palette" class="text-stone-600 w-5 h-5"></i>
+                    <span class="text-[8px] font-bold text-stone-500 mt-0.5">カラー設定</span>
+                </button>
             </div>
         </div>
     </header>
@@ -116,22 +120,8 @@
                 </div>
                 
                 <!-- Color Filter -->
-                <div class="flex items-center gap-2 overflow-x-auto py-3 px-1 no-scrollbar">
-                    <button onclick="setColorFilter('all')" class="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold border transition-all id-filter-all">
-                        すべて
-                    </button>
-                    <script>
-                        const colorFilters = [
-                            { id: 'red', bg: 'bg-red-500' },
-                            { id: 'blue', bg: 'bg-blue-500' },
-                            { id: 'green', bg: 'bg-emerald-500' },
-                            { id: 'yellow', bg: 'bg-amber-500' },
-                            { id: 'purple', bg: 'bg-purple-500' }
-                        ];
-                        document.write(colorFilters.map(f => `
-                            <button onclick="setColorFilter('${f.id}')" class="flex-shrink-0 w-8 h-8 rounded-full border-2 border-white shadow-sm ${f.bg} transition-transform hover:scale-110 id-filter-${f.id}"></button>
-                        `).join(''));
-                    </script>
+                <div id="colorFilterContainer" class="flex items-center gap-2 overflow-x-auto py-3 px-1 no-scrollbar">
+                    <!-- Injected by renderCircleList -->
                 </div>
 
                 <div class="flex items-center justify-between px-1">
@@ -158,7 +148,7 @@
         <div class="absolute inset-0 bg-stone-900/60 backdrop-blur-sm modal-overlay close-modal"></div>
         <div class="relative w-full max-w-2xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div class="px-6 py-4 border-b border-stone-100 flex items-center justify-between sticky top-0 bg-white z-10">
-                <h2 class="text-lg font-bold">サークル詳細</h2>
+                <h2 class="text-lg font-bold" id="modalTitle">サークル詳細</h2>
                 <button class="p-2 hover:bg-stone-100 rounded-full transition-colors close-modal">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -166,7 +156,7 @@
             <div class="p-6 overflow-y-auto space-y-6" id="modalBody">
                 <!-- Modal content injected here -->
             </div>
-            <div class="p-6 border-t border-stone-100 bg-white sticky bottom-0 flex gap-3">
+            <div class="p-6 border-t border-stone-100 bg-white sticky bottom-0 flex gap-3" id="modalFooter">
                 <button class="flex-1 py-3 bg-stone-100 text-stone-600 rounded-xl font-bold hover:bg-stone-200 transition-colors close-modal">キャンセル</button>
                 <button id="saveCircleBtn" class="flex-1 py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow-lg transition-all flex items-center justify-center gap-2">
                     <i data-lucide="save" class="w-5 h-5"></i>
@@ -314,7 +304,15 @@
             currentEventId: 'default',
             currentView: 'eventList', // 'eventList' or 'circleList'
             sortBy: 'space', // 'space' or 'priority'
-            filterColor: 'all' // 'all' or color code
+            filterColor: 'all', // 'all' or color code
+            colorLabels: {
+                none: 'なし',
+                red: '赤',
+                blue: '青',
+                green: '緑',
+                yellow: '黄',
+                purple: '紫'
+            }
         };
 
         const COLORS = [
@@ -347,6 +345,7 @@
                     if (parsed.sortBy) state.sortBy = parsed.sortBy;
                     if (parsed.filterColor) state.filterColor = parsed.filterColor;
                     if (parsed.currentView) state.currentView = parsed.currentView;
+                    if (parsed.colorLabels) state.colorLabels = { ...state.colorLabels, ...parsed.colorLabels };
                 } catch (e) { console.error(e); }
             }
             render();
@@ -520,6 +519,23 @@
                 sortLabel.innerText = state.sortBy === 'space' ? '配置順' : '優先度順';
             }
 
+            // Render Color Filter
+            const filterContainer = document.getElementById('colorFilterContainer');
+            if (filterContainer) {
+                const colorsToFilter = COLORS.filter(c => c.id !== 'none');
+                filterContainer.innerHTML = `
+                    <button onclick="setColorFilter('all')" class="flex-shrink-0 px-4 py-2 rounded-full text-xs font-bold border transition-all id-filter-all ${state.filterColor === 'all' ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white text-stone-600 border-stone-200'}">
+                        すべて
+                    </button>
+                    ${colorsToFilter.map(f => `
+                        <button onclick="setColorFilter('${f.id}')" 
+                            title="${state.colorLabels[f.id] || f.label}"
+                            class="flex-shrink-0 w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 id-filter-${f.id} ${f.dark} ${state.filterColor === f.id ? 'ring-4 ring-emerald-500/30 border-emerald-500' : 'border-white shadow-sm'}">
+                        </button>
+                    `).join('')}
+                `;
+            }
+
             // Update selection UI
             if (isSelectionMode) {
                 selectionActions.classList.remove('hidden');
@@ -570,7 +586,8 @@
                 const circles = filtered.filter(c => c.color === col.id);
                 if (circles.length === 0) return null;
                 const amount = circles.reduce((sum, c) => sum + getCircleTotal(c), 0);
-                return `<span class="${col.text}">● ${col.label}: ¥${amount.toLocaleString()}</span>`;
+                const label = state.colorLabels[col.id] || col.label;
+                return `<span class="${col.text}">● ${label}: ¥${amount.toLocaleString()}</span>`;
             }).filter(Boolean).join(' ');
 
             document.getElementById('eventStats').innerHTML = `
@@ -616,6 +633,7 @@
                 const isSelected = selectedCircleIds.includes(c.id);
                 const firstImg = c.items.find(i => i.image)?.image;
                 const totalPrice = c.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+                const totalQty = c.items.reduce((sum, item) => sum + item.quantity, 0);
                 const priority = Math.min(Math.max(parseInt(c.priority) || 1, 1), 3);
                 
                 const circleColor = COLORS.find(col => col.id === (c.color || 'none')) || COLORS[0];
@@ -650,9 +668,10 @@
                             
                             <div class="mt-auto flex items-end justify-end gap-2">
                                 <div class="text-right">
-                                    <span class="text-[9px] font-bold text-stone-400 uppercase tracking-widest mr-1">${c.items.length}種</span>
-                                    <span class="text-[9px] font-bold text-stone-400 uppercase tracking-widest">合計</span>
-                                    <div class="text-base font-black text-emerald-600 leading-none mt-0.5">¥${totalPrice.toLocaleString()}</div>
+                                    <span class="text-[10px] font-bold text-stone-400 uppercase tracking-widest mr-1">${c.items.length}種</span>
+                                    <span class="text-[10px] font-bold text-stone-400 uppercase tracking-widest mr-1">${totalQty}点</span>
+                                    <span class="text-[10px] font-bold text-stone-400 uppercase tracking-widest">合計</span>
+                                    <div class="text-lg font-black text-emerald-600 leading-none mt-1">¥${totalPrice.toLocaleString()}</div>
                                 </div>
                             </div>
                         </div>
@@ -755,7 +774,20 @@
             const priority = c.priority || 1;
             const circleColor = c.color || 'none';
             
+            const title = document.getElementById('modalTitle');
             const body = document.getElementById('modalBody');
+            const footer = document.getElementById('modalFooter');
+
+            title.innerText = 'サークル詳細';
+            footer.innerHTML = `
+                <button class="flex-1 py-3 bg-stone-100 text-stone-600 rounded-xl font-bold hover:bg-stone-200 transition-colors close-modal">キャンセル</button>
+                <button id="saveCircleBtn" class="flex-1 py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow-lg transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="save" class="w-5 h-5"></i>
+                    保存する
+                </button>
+            `;
+            document.getElementById('saveCircleBtn').onclick = saveCircle;
+
             body.innerHTML = `
                 <div class="space-y-6">
                     <!-- Color & Priority Row -->
@@ -765,6 +797,7 @@
                             <div class="flex gap-2 overflow-x-auto py-3 px-1 no-scrollbar">
                                 ${COLORS.map(col => `
                                     <button onclick="setCircleColor('${col.id}')" id="color-${col.id}" 
+                                        title="${state.colorLabels[col.id] || col.label}"
                                         class="flex-shrink-0 w-7 h-7 rounded-full border-2 transition-all ${col.dark} ${circleColor === col.id ? 'border-emerald-500 ring-4 ring-emerald-500/20 scale-110' : 'border-white shadow-sm'}">
                                     </button>
                                 `).join('')}
@@ -1013,7 +1046,7 @@
             document.body.classList.remove('modal-open');
         }
 
-        document.getElementById('saveCircleBtn').onclick = () => {
+        function saveCircle() {
             const editingCircle = editingCircleId ? state.circles.find(x => x.id === editingCircleId) : null;
             let status = editingCircle ? editingCircle.status : 'pending';
             
@@ -1022,8 +1055,6 @@
                 status = 'done';
             } else if (tempItems.length > 0 && tempItems.some(item => !item.purchased) && status === 'done') {
                 // Optional: If some items are unchecked and it was 'done', maybe keep it 'done' or revert?
-                // The user said "if all are checked, card check is auto entered". 
-                // We'll stick to that.
             }
 
             const circle = {
@@ -1048,7 +1079,9 @@
             saveState();
             render();
             closeModal();
-        };
+        }
+
+        document.getElementById('saveCircleBtn').onclick = saveCircle;
 
         document.getElementById('addEventBtn').onclick = () => {
             openEventEditModal();
@@ -1098,6 +1131,43 @@
             document.getElementById('helpModal').classList.remove('hidden');
             document.body.classList.add('modal-open');
         };
+
+        function openColorSettings() {
+            const modal = document.getElementById('circleModal');
+            const title = document.getElementById('modalTitle');
+            const body = document.getElementById('modalBody');
+            const footer = document.getElementById('modalFooter');
+
+            title.innerText = 'カラー設定';
+            body.innerHTML = `
+                <div class="space-y-4">
+                    <p class="text-[10px] text-stone-400 font-bold uppercase tracking-wider">各色のラベル名を変更できます</p>
+                    ${COLORS.filter(c => c.id !== 'none').map(c => `
+                        <div class="flex items-center gap-3">
+                            <div class="w-6 h-6 rounded-full ${c.dark} flex-shrink-0 shadow-sm"></div>
+                            <input type="text" id="label-${c.id}" value="${state.colorLabels[c.id] || ''}" 
+                                placeholder="${c.label}"
+                                class="flex-1 bg-stone-50 border border-stone-100 rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none transition-all">
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            footer.innerHTML = `
+                <button onclick="saveColorLabels()" class="w-full py-3 bg-emerald-600 text-white rounded-2xl font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-600/20 active:scale-[0.98]">設定を保存</button>
+            `;
+            modal.classList.remove('hidden');
+            document.body.classList.add('modal-open');
+        }
+
+        function saveColorLabels() {
+            COLORS.filter(c => c.id !== 'none').forEach(c => {
+                const val = document.getElementById(`label-${c.id}`).value.trim();
+                state.colorLabels[c.id] = val || c.label;
+            });
+            saveState();
+            closeModal();
+            render();
+        }
 
         // --- Map Modal Logic ---
         let mapScale = 1;
