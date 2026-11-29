@@ -20,16 +20,16 @@
     <!-- Header -->
     <header class="bg-white border-b border-stone-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
         <div class="max-w-4xl mx-auto flex items-center justify-between">
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
                 <button id="backBtn" class="p-2 hover:bg-stone-100 rounded-full transition-colors hidden" title="戻る">
                     <i data-lucide="chevron-left" class="text-stone-600"></i>
                 </button>
-                <h1 id="headerTitle" class="text-xl font-bold tracking-tight flex items-center gap-2">
+                <h1 id="headerTitle" class="min-w-0 break-words text-xl font-bold tracking-tight flex items-center gap-2">
                     <i data-lucide="check-circle-2" class="text-emerald-600"></i>
                     CircleCheck
                 </h1>
             </div>
-            <div class="flex gap-1">
+            <div class="flex gap-1 shrink-0">
                 <label class="flex flex-col items-center p-1 hover:bg-stone-100 rounded-xl cursor-pointer transition-colors" title="CSVインポート">
                     <i data-lucide="file-spreadsheet" class="text-stone-600 w-5 h-5"></i>
                     <span class="text-[8px] font-bold text-stone-500 mt-0.5">CSV読込</span>
@@ -48,10 +48,7 @@
                     <i data-lucide="help-circle" class="text-stone-600 w-5 h-5"></i>
                     <span class="text-[8px] font-bold text-stone-500 mt-0.5">使い方</span>
                 </button>
-                <button onclick="openColorSettings()" class="flex flex-col items-center p-1 hover:bg-stone-100 rounded-xl transition-colors" title="カラー設定">
-                    <i data-lucide="palette" class="text-stone-600 w-5 h-5"></i>
-                    <span class="text-[8px] font-bold text-stone-500 mt-0.5">カラー設定</span>
-                </button>
+
             </div>
         </div>
     </header>
@@ -59,8 +56,9 @@
     <main class="max-w-4xl mx-auto p-4 space-y-6">
         <!-- Event List View -->
         <div id="eventListView" class="space-y-6">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
                 <h2 class="text-lg font-bold text-stone-500 uppercase tracking-wider">イベントを選択</h2>
+                <button onclick="openColorSettings()" class="ml-auto p-2 text-stone-600" title="カラー設定"><i data-lucide="palette" class="w-5 h-5"></i></button>
                 <button id="addEventBtn" class="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition-colors shadow-sm">
                     <i data-lucide="plus" class="w-5 h-5"></i>
                     新規イベント
@@ -120,9 +118,7 @@
                 </div>
                 
                 <!-- Color Filter -->
-                <div id="colorFilterContainer" class="flex items-center gap-2 overflow-x-auto py-3 px-1 no-scrollbar">
-                    <!-- Injected by renderCircleList -->
-                </div>
+                <div class="flex items-center gap-2"><div id="colorFilterContainer" class="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto py-3 px-1 no-scrollbar"></div><button onclick="openColorSettings()" class="shrink-0 flex items-center gap-1 p-2 text-stone-600 bg-white border border-stone-200 rounded-xl" title="カラー設定"><i data-lucide="palette" class="w-5 h-5"></i><span class="text-xs font-bold">色設定</span></button></div>
 
                 <div class="flex items-center justify-between px-1">
                     <div id="eventStats" class="text-[10px] font-bold text-stone-400 uppercase tracking-widest flex flex-col gap-1 w-full">
@@ -328,6 +324,8 @@
         let editingEventId = null;
         let tempItems = [];
         let editingItemIdx = null;
+        let pendingItemImage = null;
+        let itemImageSession = 0;
 
         let isSelectionMode = false;
         let selectedCircleIds = [];
@@ -609,20 +607,6 @@
                 </div>
             `;
 
-            // Update color filter UI
-            document.querySelectorAll('[class*="id-filter-"]').forEach(el => {
-                el.classList.remove('ring-4', 'ring-emerald-500/30', 'border-emerald-500', 'bg-emerald-500', 'text-white');
-                el.classList.add('border-stone-200', 'text-stone-500');
-            });
-            const activeFilter = document.querySelector(`.id-filter-${state.filterColor}`);
-            if (activeFilter) {
-                if (state.filterColor === 'all') {
-                    activeFilter.classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
-                } else {
-                    activeFilter.classList.add('ring-4', 'ring-emerald-500/30', 'border-emerald-500');
-                }
-            }
-
             if (filtered.length === 0) {
                 list.innerHTML = `<div class="py-20 text-center text-stone-400"><p>サークルが見つかりません</p></div>`;
                 return;
@@ -767,6 +751,8 @@
         function openEditModal(id = null) {
             editingCircleId = id;
             editingItemIdx = null;
+            pendingItemImage = null;
+            itemImageSession++;
             const c = id ? state.circles.find(x => x.id === id) : {
                 name: '', hall: '', spaceNo: '', author: '', memo: '', url: '', items: [], priority: 1, color: 'none'
             };
@@ -855,7 +841,7 @@
                         </div>
                     </div>
 
-                    <div class="space-y-4">
+                    <div id="itemSection" class="space-y-4">
                         <label class="block text-xs font-bold text-stone-400 uppercase">頒布物情報</label>
                         <div id="itemList" class="space-y-3"></div>
                         <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-3">
@@ -888,6 +874,10 @@
                     ` : ''}
                 </div>
             `;
+            if (tempItems.length > 0) {
+                const section = document.getElementById("itemSection");
+                section.parentElement.prepend(section);
+            }
             renderItems();
             document.getElementById('circleModal').classList.remove('hidden');
             document.body.classList.add('modal-open');
@@ -896,7 +886,12 @@
             document.getElementById('newItemImage').onchange = async (e) => {
                 const file = e.target.files[0];
                 if (file) {
-                    const base64 = await compressImage(file);
+                    const session = itemImageSession;
+                    const task = compressImage(file);
+                    pendingItemImage = task;
+                    const base64 = await task;
+                    if (session !== itemImageSession || pendingItemImage !== task) return;
+                    pendingItemImage = null;
                     document.getElementById('newItemPreview').innerHTML = `<img src="${base64}" class="w-full h-full object-cover">`;
                     document.getElementById('newItemPreview').dataset.image = base64;
                 }
@@ -965,7 +960,8 @@
             document.getElementById('addItemBtn').classList.remove('bg-stone-200', 'text-stone-600');
         }
 
-        function addItem() {
+        async function addItem() {
+            if (pendingItemImage) await pendingItemImage;
             const name = document.getElementById('newItemName').value;
             const price = parseInt(document.getElementById('newItemPrice').value) || 0;
             const quantity = parseInt(document.getElementById('newItemQty').value) || 1;
@@ -1046,7 +1042,14 @@
             document.body.classList.remove('modal-open');
         }
 
-        function saveCircle() {
+        async function saveCircle() {
+            const button = document.getElementById("saveCircleBtn");
+            if (button.disabled) return;
+            button.disabled = true;
+            try {
+            if (pendingItemImage) await pendingItemImage;
+            const hasDraft = editingItemIdx !== null || document.getElementById("newItemName").value.trim() !== "" || document.getElementById("newItemPrice").value !== "" || (document.getElementById("newItemQty").value !== "1" && document.getElementById("newItemQty").value !== "") || !!document.getElementById("newItemPreview").dataset.image;
+            if (hasDraft) await addItem();
             const editingCircle = editingCircleId ? state.circles.find(x => x.id === editingCircleId) : null;
             let status = editingCircle ? editingCircle.status : 'pending';
             
@@ -1079,6 +1082,7 @@
             saveState();
             render();
             closeModal();
+            } finally { button.disabled = false; }
         }
 
         document.getElementById('saveCircleBtn').onclick = saveCircle;
