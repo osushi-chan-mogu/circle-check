@@ -20,11 +20,11 @@
     <!-- Header -->
     <header class="bg-white border-b border-stone-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
         <div class="max-w-4xl mx-auto flex items-center justify-between">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
+            <div class="flex items-center gap-1 sm:gap-3 min-w-0 flex-1">
                 <button id="backBtn" class="p-2 hover:bg-stone-100 rounded-full transition-colors hidden" title="戻る">
                     <i data-lucide="chevron-left" class="text-stone-600"></i>
                 </button>
-                <h1 id="headerTitle" class="min-w-0 break-words text-xl font-bold tracking-tight flex items-center gap-2">
+                <h1 id="headerTitle" class="min-w-0 break-words text-base sm:text-xl font-bold tracking-tight flex items-center gap-2">
                     <i data-lucide="check-circle-2" class="text-emerald-600"></i>
                     CircleCheck
                 </h1>
@@ -79,11 +79,8 @@
                         <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600"></i>
                         <span class="font-bold">地図を表示</span>
                     </button>
-                    <label class="flex-1 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-stone-600 hover:bg-stone-50 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm">
-                        <i data-lucide="map" class="w-4 h-4"></i>
-                        <span class="font-bold">配置図登録</span>
-                        <input type="file" id="mapInput" accept="image/*" class="hidden">
-                    </label>
+                    <button onclick="openEventSettings()" class="shrink-0 px-3 text-stone-500 hover:bg-stone-200 rounded-xl flex items-center gap-1" title="設定" aria-label="設定"><i data-lucide="settings" class="w-5 h-5"></i><span class="text-xs">設定</span></button>
+                    <input type="file" id="mapInput" accept="image/*" class="hidden">
                 </div>
 
                 <!-- Row 2: Search and Sort -->
@@ -118,7 +115,7 @@
                 </div>
                 
                 <!-- Color Filter -->
-                <div class="flex items-center gap-2"><div id="colorFilterContainer" class="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto py-3 px-1 no-scrollbar"></div><button onclick="openColorSettings()" class="shrink-0 flex items-center gap-1 p-2 text-stone-600 bg-white border border-stone-200 rounded-xl" title="カラー設定"><i data-lucide="palette" class="w-5 h-5"></i><span class="text-xs font-bold">色設定</span></button></div>
+                <div id="colorFilterContainer" class="flex flex-wrap items-center gap-2 py-2 px-1"></div>
 
                 <div class="flex items-center justify-between px-1">
                     <div id="eventStats" class="text-[10px] font-bold text-stone-400 uppercase tracking-widest flex flex-col gap-1 w-full">
@@ -226,7 +223,7 @@
                         会場地図の活用
                     </h3>
                     <p class="text-sm text-stone-600 leading-relaxed pl-8">
-                        「配置図登録」から会場の地図画像を保存できます。登録した地図は「会場地図を表示」ボタンからいつでも確認でき、ピンチ操作で拡大・縮小が可能です。
+                        「設定」→「配置図登録」から会場の地図画像を保存できます。登録した地図は「会場地図を表示」ボタンからいつでも確認でき、ピンチ操作で拡大・縮小が可能です。
                     </p>
                 </section>
 
@@ -1136,6 +1133,19 @@
             document.body.classList.add('modal-open');
         };
 
+        function openEventSettings() {
+            document.getElementById('modalTitle').innerText = '設定';
+            document.getElementById('modalBody').innerHTML = `
+                <div class="space-y-2">
+                    <button onclick="openColorSettings()" class="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-stone-100 text-left"><i data-lucide="palette" class="w-5 h-5 text-stone-500"></i><span class="flex-1 font-bold">カラー設定</span><i data-lucide="chevron-right" class="w-4 h-4 text-stone-400"></i></button>
+                    <button onclick="document.getElementById('mapInput').click()" class="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-stone-100 text-left"><i data-lucide="map" class="w-5 h-5 text-stone-500"></i><span class="flex-1 font-bold">配置図登録</span><i data-lucide="chevron-right" class="w-4 h-4 text-stone-400"></i></button>
+                </div>`;
+            document.getElementById('modalFooter').innerHTML = `<button onclick="closeModal()" class="w-full py-3 bg-stone-100 rounded-xl font-bold">閉じる</button>`;
+            document.getElementById('circleModal').classList.remove('hidden');
+            document.body.classList.add('modal-open');
+            lucide.createIcons();
+        }
+
         function openColorSettings() {
             const modal = document.getElementById('circleModal');
             const title = document.getElementById('modalTitle');
@@ -1218,7 +1228,7 @@
         document.getElementById('showMapBtn').onclick = () => {
             const maps = state.eventMaps[state.currentEventId];
             if (!maps || maps.length === 0) {
-                alert('配置図が登録されていません。「配置図登録」から画像をアップロードしてください。');
+                alert('配置図が登録されていません。「設定」→「配置図登録」から画像をアップロードしてください。');
                 return;
             }
             currentMapIdx = 0;
